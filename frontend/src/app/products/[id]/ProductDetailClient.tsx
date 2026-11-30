@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, ShieldCheck, AlertTriangle, PhoneCall, MapPin } from "lucide-react";
-import { apiFetch, Product, formatDZD, extractCallablePhones, buildGoogleMapsUrl } from "@/lib/api";
+import { apiFetch, Product, formatDZD, extractCallablePhones, buildGoogleMapsUrl, assetUrl } from "@/lib/api";
 
 export function ProductDetailClient({ id }: { id: string }) {
   const [data, setData] = useState<{ product: Product; agent_analysis: any } | null>(null);
@@ -23,7 +23,7 @@ export function ProductDetailClient({ id }: { id: string }) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
           <img
-            src={product.images?.[0] || "/images/sofa-l-navy.jpg"}
+            src={assetUrl(product.images?.[0] || "/images/sofa-l-navy.jpg")}
             alt={product.title}
             className="w-full h-72 object-cover rounded-2xl border border-wood-500/30"
           />

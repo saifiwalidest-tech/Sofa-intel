@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Heart, Scale, MapPin, ShieldAlert, CheckCircle2, ExternalLink, PhoneCall } from "lucide-react";
-import { Product, formatDZD, extractCallablePhones, buildGoogleMapsUrl } from "@/lib/api";
+import { Product, formatDZD, extractCallablePhones, buildGoogleMapsUrl, assetUrl } from "@/lib/api";
 import { useApp } from "./AppContext";
 
 export function ProductCard({ product }: { product: Product }) {
@@ -19,7 +19,7 @@ export function ProductCard({ product }: { product: Product }) {
     <div className="rounded-2xl border border-wood-500/25 bg-white dark:bg-navy-900 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
       <div className="relative h-44 bg-navy-900 flex items-center justify-center">
         <img
-          src={product.images?.[0] || "/images/sofa-l-navy.jpg"}
+          src={assetUrl(product.images?.[0] || "/images/sofa-l-navy.jpg")}
           alt={product.title}
           className="h-full w-full object-cover"
         />

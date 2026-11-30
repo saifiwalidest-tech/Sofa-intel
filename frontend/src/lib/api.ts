@@ -1,6 +1,18 @@
 /* API Client & Shared Types for SOFA INTEL DZ — Copyright (c) 2026 saifiwalid */
 
+import { handleStaticFallback } from "./staticCatalog";
+
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
+export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
+export function assetUrl(path: string): string {
+  if (!path) return "";
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  if (BASE_PATH && path.startsWith("/") && !path.startsWith(BASE_PATH)) {
+    return `${BASE_PATH}${path}`;
+  }
+  return path;
+}
 
 export interface Seller {
   id: string;
@@ -78,18 +90,26 @@ export interface Product {
 }
 
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options?.headers || {}),
-    },
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    throw new Error(`API error ${res.status}: ${await res.text()}`);
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options?.headers || {}),
+      },
+      cache: "no-store",
+    });
+    clearTimeout(timer);
+    if (!res.ok) {
+      throw new Error(`API error ${res.status}`);
+    }
+    return res.json();
+  } catch {
+    return handleStaticFallback(path, options) as T;
   }
-  return res.json();
 }
 
 export function formatDZD(amount: number | null | undefined): string {
