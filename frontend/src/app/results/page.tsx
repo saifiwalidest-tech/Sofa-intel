@@ -3,7 +3,7 @@
 import React, { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Bookmark, SlidersHorizontal, Factory, MapPin, PhoneCall, CheckCircle2, Globe, ExternalLink } from "lucide-react";
-import { apiFetch, Product, Seller } from "@/lib/api";
+import { apiFetch, Product, Seller, extractCallablePhones, buildGoogleMapsUrl } from "@/lib/api";
 import { ProductCard } from "@/components/ProductCard";
 
 interface WilayaOption {
@@ -231,30 +231,52 @@ function ResultsInner() {
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              {suppliers.map((s) => (
-                <div key={s.id} className="rounded-xl border border-wood-500/25 bg-white dark:bg-navy-900 p-4 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <strong className="text-sm">{s.name}</strong>
-                    <span className="px-2 py-0.5 rounded-full bg-wood-500/20 text-wood-700 dark:text-wood-300 font-semibold">
-                      {s.seller_type}
-                    </span>
+              {suppliers.map((s) => {
+                const phones = extractCallablePhones(s.public_contact);
+                const mapsUrl = buildGoogleMapsUrl(`${s.name} ${s.business_address || s.commune} ${s.wilaya_name} Algeria`);
+                return (
+                  <div key={s.id} className="rounded-xl border border-wood-500/25 bg-white dark:bg-navy-900 p-4 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-sm">{s.name}</strong>
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25"
+                      >
+                        <MapPin className="w-3 h-3" />
+                        خرائط Google
+                      </a>
+                    </div>
+                    <div className="flex items-center gap-1.5 opacity-85">
+                      <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>{s.wilaya_name} — {s.commune} | {s.business_address || "العنوان الدقيق غير متوفر"}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {phones.length > 0 ? (
+                        phones.map((ph) => (
+                          <a
+                            key={ph.tel}
+                            href={ph.tel}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25"
+                          >
+                            <PhoneCall className="w-3.5 h-3.5" />
+                            <span>{ph.display}</span>
+                          </a>
+                        ))
+                      ) : (
+                        <span className="opacity-80">{s.public_contact || "لا توجد وسيلة اتصال عامة مسجلة"}</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                      <span className="font-semibold text-emerald-600">درجة الثقة: {s.trust_score}/100</span>
+                      {s.has_written_warranty && <span className="inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" /> ضمان مكتوب</span>}
+                      {s.cash_on_delivery && <span className="inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" /> دفع عند الاستلام</span>}
+                      {s.custom_orders_supported && <span className="inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" /> تفصيل حسب الطلب</span>}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 opacity-85">
-                    <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>{s.wilaya_name} — {s.commune} | {s.business_address || "العنوان الدقيق غير متوفر"}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 opacity-85">
-                    <PhoneCall className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>{s.public_contact || "لا توجد وسيلة اتصال عامة مسجلة"}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
-                    <span className="font-semibold text-emerald-600">درجة الثقة: {s.trust_score}/100</span>
-                    {s.has_written_warranty && <span className="inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" /> ضمان مكتوب</span>}
-                    {s.cash_on_delivery && <span className="inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" /> دفع عند الاستلام</span>}
-                    {s.custom_orders_supported && <span className="inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" /> تفصيل حسب الطلب</span>}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

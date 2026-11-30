@@ -58,3 +58,14 @@ def test_health_and_core_endpoints():
 
         r_read_ssrf = client.post("/api/v1/web-reach/read", json={"url": "http://127.0.0.1:8001/health"})
         assert r_read_ssrf.status_code == 400
+
+
+def test_rsrc_opengraph_parser():
+    from app.services.rsrc_channels import OpenGraphPageParser
+
+    html = '<html><head><title>Salon L</title><meta property="og:description" content="صالون زاوية D36 خشب الزان 12 مليون سنتيم البليدة"/></head><body><script>evil()</script></body></html>'
+    p = OpenGraphPageParser()
+    p.feed(html)
+    assert p.title == "Salon L"
+    assert "D36" in p.og["og:description"]
+    assert "evil()" not in p.extracted_text()

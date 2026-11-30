@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ExternalLink, ShieldCheck, AlertTriangle } from "lucide-react";
-import { apiFetch, Product, formatDZD } from "@/lib/api";
+import { ExternalLink, ShieldCheck, AlertTriangle, PhoneCall, MapPin } from "lucide-react";
+import { apiFetch, Product, formatDZD, extractCallablePhones, buildGoogleMapsUrl } from "@/lib/api";
 
 export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
@@ -25,7 +25,7 @@ export default function ProductDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
           <img
-            src={product.images?.[0] || "/images/sofa-l-navy.svg"}
+            src={product.images?.[0] || "/images/sofa-l-navy.jpg"}
             alt={product.title}
             className="w-full h-72 object-cover rounded-2xl border border-wood-500/30"
           />
@@ -128,6 +128,25 @@ export default function ProductDetailPage() {
             </div>
 
             <div className="pt-3 flex flex-col gap-2">
+              {extractCallablePhones(product.seller.public_contact).map((ph) => (
+                <a
+                  key={ph.tel}
+                  href={ph.tel}
+                  className="w-full text-center rounded-xl bg-emerald-600 text-white font-bold py-2.5 text-xs inline-flex items-center justify-center gap-1.5"
+                >
+                  <PhoneCall className="w-4 h-4" />
+                  اتصال مباشر: {ph.display}
+                </a>
+              ))}
+              <a
+                href={buildGoogleMapsUrl(`${product.seller.name} ${product.seller.business_address || product.seller.commune} ${product.seller.wilaya_name} Algeria`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full text-center rounded-xl bg-navy-900 dark:bg-navy-800 text-ivory-50 font-bold py-2.5 text-xs inline-flex items-center justify-center gap-1.5"
+              >
+                <MapPin className="w-4 h-4 text-emerald-400" />
+                فتح العنوان في خرائط Google
+              </a>
               <Link
                 href="/quality-lab"
                 className="w-full text-center rounded-xl bg-emerald-500 text-navy-950 font-bold py-2.5 text-xs"

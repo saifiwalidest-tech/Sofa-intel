@@ -13,6 +13,8 @@ from app.agents.social_harvester import detect_social_platform, extract_social_l
 from app.config import get_settings
 from app.security import neutralize_untrusted_content, validate_external_url
 from app.services.geo_algeria import WILAYA_BY_CODE
+from app.services.research_swarm import format_dz_phone, run_parallel_research_swarm
+from app.services.rsrc_channels import read_any_public_source
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
@@ -126,8 +128,12 @@ def search_live_web(query: str, wilaya_code: str | None = None, platform: str | 
 
 
 def read_public_url(url: str) -> dict:
-    """Fetch a public web/listing URL cleanly via Jina Reader / direct HTTP and extract sofa specs."""
+    """Fetch a public web/listing URL via rsrc channel extractors first, then Jina Reader fallback."""
     safe_url = validate_external_url(url)
+    rsrc_res = read_any_public_source(safe_url)
+    if rsrc_res.get("ok"):
+        return rsrc_res
+
     reader_url = f"https://r.jina.ai/{safe_url}"
     content = ""
     backend_used = "jina_reader"
@@ -138,18 +144,7 @@ def read_public_url(url: str) -> dict:
             if r.status_code == 200 and len(r.text.strip()) > 40:
                 content = r.text[:6000]
             else:
-                backend_used = "direct_http"
-                r2 = client.get(safe_url)
-                if r2.status_code == 200:
-                    content = _clean_html_text(r2.text)[:6000]
-                else:
-                    return {
-                        "ok": False,
-                        "channel": detect_social_platform(safe_url),
-                        "action": "read",
-                        "url": safe_url,
-                        "error": {"code": "UPSTREAM_BROKEN", "message": f"HTTP {r2.status_code}"},
-                    }
+                return rsrc_res
     except Exception as exc:
         return {
             "ok": False,
@@ -175,37 +170,33 @@ def _extract_dz_phones(text: str) -> list[str]:
     matches = re.findall(r"(?:\+213|0)\s*[234567]\d(?:[\s.-]*\d{2}){3,4}", text)
     seen: list[str] = []
     for m in matches:
-        cleaned = re.sub(r"\s+", " ", m).strip()
+        cleaned = format_dz_phone(m)
         if cleaned not in seen:
             seen.append(cleaned)
     return seen[:3]
 
 
-def discover_wilaya_suppliers(wilaya_code: str, commune: str | None = None, limit: int = 10) -> dict:
-    """Sweep the live internet for real workshops, showrooms, phone numbers, and Google Maps links in a wilaya/commune."""
+def discover_wilaya_suppliers(wilaya_code: str, commune: str | None = None, limit: int = 12) -> dict:
+    """Sweep the live internet using the parallel Research Swarm for real workshops, showrooms, phone numbers & Maps."""
     w = WILAYA_BY_CODE.get(wilaya_code)
     if not w:
         return {"ok": False, "items": [], "error": {"code": "BAD_INPUT", "message": "Unknown wilaya code"}}
 
     loc = f"{commune} {w['name_fr']}" if commune else w["name_fr"]
-    query = f"salon canape meuble showroom atelier {loc} algerie telephone"
-    res = search_live_web(query, wilaya_code=wilaya_code, limit=limit)
-    enriched = []
-    for it in res.get("items", []):
-        phones = _extract_dz_phones(f"{it.get('title', '')} {it.get('snippet', '')}")
-        maps_q = quote_plus(f"{it.get('title', '')} {loc} Algeria")
-        enriched.append({
-            **it,
-            "phones": phones,
-            "google_maps_url": f"https://www.google.com/maps/search/?api=1&query={maps_q}",
-        })
+    swarm_res = run_parallel_research_swarm(
+        search_live_web,
+        base_query="salon canape showroom atelier",
+        wilaya_code=wilaya_code,
+        commune=commune,
+        max_results=limit,
+    )
     return {
-        "ok": res.get("ok", False),
+        "ok": swarm_res.get("ok", False),
         "wilaya": w,
         "commune": commune,
         "google_maps_area_url": f"https://www.google.com/maps/search/?api=1&query={quote_plus(f'fabricant salon canape {loc} Algeria')}",
-        "items": enriched,
-        "error": res.get("error"),
+        "items": swarm_res.get("items", []),
+        "error": swarm_res.get("error"),
     }
 
 
@@ -215,7 +206,9 @@ def run_channel_doctor() -> dict:
     return {
         "channels": [
             {"id": "web_live_search", "name": "البحث المباشر عبر الإنترنت (DuckDuckGo / Google CSE)", "status": "ok", "requires_key": False},
-            {"id": "url_reader", "name": "قارئ الروابط العامة واستخراج المواصفات (Jina / HTTP)", "status": "ok", "requires_key": False},
+            {"id": "url_reader", "name": "قارئ الروابط العامة (rsrc OpenGraph + Jina)", "status": "ok", "requires_key": False},
+            {"id": "youtube_oembed", "name": "قراءة فيديوهات ومراجعات الأثاث على YouTube", "status": "ok", "requires_key": False},
+            {"id": "x_fxtwitter", "name": "قراءة منشورات X العامة (FxTwitter)", "status": "ok", "requires_key": False},
             {"id": "facebook_public", "name": "منشورات وصفحات فيسبوك المفهرسة", "status": "ok" if settings.facebook_graph_access_token else "indexed_fallback", "requires_key": True},
             {"id": "instagram_public", "name": "عروض إنستغرام المفهرسة", "status": "ok" if settings.instagram_graph_access_token else "indexed_fallback", "requires_key": True},
             {"id": "tiktok_public", "name": "مقاطع وعروض تيك توك المفهرسة", "status": "ok" if settings.tiktok_research_api_key else "indexed_fallback", "requires_key": True},

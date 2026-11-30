@@ -96,3 +96,32 @@ export function formatDZD(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) return "غير محدد";
   return `${amount.toLocaleString("fr-DZ")} دج`;
 }
+
+export function extractCallablePhones(text: string | null | undefined): { display: string; tel: string }[] {
+  if (!text) return [];
+  const matches = text.match(/(?:\+213|0)\s*[234567]\d(?:[\s.-]*\d{2}){3,4}/g) || [];
+  const out: { display: string; tel: string }[] = [];
+  const seen = new Set<string>();
+  for (const raw of matches) {
+    let digits = raw.replace(/\D/g, "");
+    if (digits.startsWith("213") && digits.length >= 12) {
+      digits = "0" + digits.slice(3);
+    }
+    let display = raw.trim();
+    if (digits.length === 10 && /^(05|06|07)/.test(digits)) {
+      display = `${digits.slice(0, 4)} ${digits.slice(4, 6)} ${digits.slice(6, 8)} ${digits.slice(8, 10)}`;
+    } else if (digits.length === 9 && /^(02|03|04)/.test(digits)) {
+      display = `${digits.slice(0, 3)} ${digits.slice(3, 5)} ${digits.slice(5, 7)} ${digits.slice(7, 9)}`;
+    }
+    const telDigits = digits.startsWith("0") ? `+213${digits.slice(1)}` : `+${digits}`;
+    if (!seen.has(telDigits)) {
+      seen.add(telDigits);
+      out.push({ display, tel: `tel:${telDigits}` });
+    }
+  }
+  return out;
+}
+
+export function buildGoogleMapsUrl(addressQuery: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressQuery)}`;
+}

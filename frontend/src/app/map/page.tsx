@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { MapPin, Truck, Globe, PhoneCall, ExternalLink, Search } from "lucide-react";
-import { apiFetch, formatDZD, Seller } from "@/lib/api";
+import { apiFetch, formatDZD, Seller, extractCallablePhones, buildGoogleMapsUrl } from "@/lib/api";
 
 interface WilayaInfo {
   code: string;
@@ -121,29 +121,44 @@ export default function AlgeriaMapPage() {
 
           {dbSuppliers.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              {dbSuppliers.map((s) => (
-                <div key={s.id} className="rounded-xl border border-wood-500/25 p-3.5 space-y-1.5 bg-ivory-50 dark:bg-navy-800/60">
-                  <div className="flex items-center justify-between gap-2">
-                    <strong className="text-sm">{s.name}</strong>
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                        `${s.name} ${s.business_address || s.commune} ${s.wilaya_name} Algeria`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-emerald-600 hover:underline font-semibold"
-                    >
-                      <MapPin className="w-3.5 h-3.5" />
-                      خرائط Google
-                    </a>
+              {dbSuppliers.map((s) => {
+                const phones = extractCallablePhones(s.public_contact);
+                const mapsUrl = buildGoogleMapsUrl(`${s.name} ${s.business_address || s.commune} ${s.wilaya_name} Algeria`);
+                return (
+                  <div key={s.id} className="rounded-xl border border-wood-500/25 p-3.5 space-y-1.5 bg-ivory-50 dark:bg-navy-800/60">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-sm">{s.name}</strong>
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-emerald-600 hover:underline font-semibold"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        خرائط Google
+                      </a>
+                    </div>
+                    <div className="opacity-80">{s.business_address || `${s.commune}، ${s.wilaya_name}`}</div>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {phones.length > 0 ? (
+                        phones.map((ph) => (
+                          <a
+                            key={ph.tel}
+                            href={ph.tel}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25"
+                            title={`اتصال مباشر: ${ph.display}`}
+                          >
+                            <PhoneCall className="w-3.5 h-3.5" />
+                            <span>{ph.display}</span>
+                          </a>
+                        ))
+                      ) : (
+                        <span className="opacity-75">{s.public_contact}</span>
+                      )}
+                    </div>
                   </div>
-                  <div className="opacity-80">{s.business_address || `${s.commune}، ${s.wilaya_name}`}</div>
-                  <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-                    <PhoneCall className="w-3.5 h-3.5" />
-                    <span>{s.public_contact}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -173,9 +188,22 @@ export default function AlgeriaMapPage() {
                     </div>
                     <p className="opacity-80 line-clamp-2">{it.snippet}</p>
                     {it.phones?.length > 0 && (
-                      <div className="flex items-center gap-1.5 font-bold text-navy-900 dark:text-ivory-50">
-                        <PhoneCall className="w-3.5 h-3.5 text-emerald-500" />
-                        <span>{it.phones.join(" / ")}</span>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {it.phones.map((ph: string) => {
+                          const parsed = extractCallablePhones(ph);
+                          const telHref = parsed[0]?.tel || `tel:${ph.replace(/\s+/g, "")}`;
+                          return (
+                            <a
+                              key={ph}
+                              href={telHref}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
+                              title={`اتصال مباشر: ${ph}`}
+                            >
+                              <PhoneCall className="w-3.5 h-3.5" />
+                              <span>{ph}</span>
+                            </a>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

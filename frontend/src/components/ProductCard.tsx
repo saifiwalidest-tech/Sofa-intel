@@ -2,20 +2,24 @@
 
 import React from "react";
 import Link from "next/link";
-import { Heart, Scale, MapPin, ShieldAlert, CheckCircle2, ExternalLink } from "lucide-react";
-import { Product, formatDZD } from "@/lib/api";
+import { Heart, Scale, MapPin, ShieldAlert, CheckCircle2, ExternalLink, PhoneCall } from "lucide-react";
+import { Product, formatDZD, extractCallablePhones, buildGoogleMapsUrl } from "@/lib/api";
 import { useApp } from "./AppContext";
 
 export function ProductCard({ product }: { product: Product }) {
   const { compareIds, toggleCompare, favoriteIds, toggleFavorite } = useApp();
   const inCompare = compareIds.includes(product.id);
   const inFav = favoriteIds.includes(product.id);
+  const phones = extractCallablePhones(product.seller.public_contact);
+  const mapsUrl = buildGoogleMapsUrl(
+    `${product.seller.name} ${product.seller.business_address || product.seller.commune} ${product.seller.wilaya_name} Algeria`
+  );
 
   return (
     <div className="rounded-2xl border border-wood-500/25 bg-white dark:bg-navy-900 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
       <div className="relative h-44 bg-navy-900 flex items-center justify-center">
         <img
-          src={product.images?.[0] || "/images/sofa-l-navy.svg"}
+          src={product.images?.[0] || "/images/sofa-l-navy.jpg"}
           alt={product.title}
           className="h-full w-full object-cover"
         />
@@ -32,24 +36,47 @@ export function ProductCard({ product }: { product: Product }) {
         </div>
 
         <div className="flex items-center justify-between gap-1.5 text-xs text-navy-700 dark:text-ivory-200">
-          <Link
-            href={`/results?wilaya_code=${product.seller.wilaya_code}`}
-            className="inline-flex items-center gap-1 hover:text-emerald-600 transition"
-            title="تصفية حسب هذه الولاية وعرض مورديها"
-          >
-            <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span>{product.seller.wilaya_name} ({product.seller.commune})</span>
-          </Link>
-          <a
-            href={product.source_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-full bg-ivory-100 dark:bg-navy-800 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
-            title={`فتح المصدر الأصلي: ${product.source_url}`}
-          >
-            <ExternalLink className="w-3 h-3" />
-            <span>المصدر</span>
-          </a>
+          <div className="inline-flex items-center gap-1.5">
+            <Link
+              href={`/results?wilaya_code=${product.seller.wilaya_code}`}
+              className="inline-flex items-center gap-1 hover:text-emerald-600 transition"
+              title="تصفية حسب هذه الولاية وعرض مورديها"
+            >
+              <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>{product.seller.wilaya_name} ({product.seller.commune})</span>
+            </Link>
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25"
+              title="فتح العنوان في خرائط Google"
+            >
+              خرائط
+            </a>
+          </div>
+          <div className="inline-flex items-center gap-1.5">
+            {phones[0] && (
+              <a
+                href={phones[0].tel}
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25"
+                title={`اتصال مباشر: ${phones[0].display}`}
+              >
+                <PhoneCall className="w-3 h-3" />
+                <span>{phones[0].display}</span>
+              </a>
+            )}
+            <a
+              href={product.source_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full bg-ivory-100 dark:bg-navy-800 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+              title={`فتح المصدر الأصلي: ${product.source_url}`}
+            >
+              <ExternalLink className="w-3 h-3" />
+              <span>المصدر</span>
+            </a>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-xs bg-ivory-100 dark:bg-navy-800/70 rounded-xl p-2.5">
